@@ -520,22 +520,28 @@ export namespace ACP {
     async initialize(params: InitializeRequest): Promise<InitializeResponse> {
       log.info("initialize", { protocolVersion: params.protocolVersion })
 
-      const authMethod: AuthMethod = {
-        description: "Run `opencode auth login` in the terminal",
-        name: "Login with opencode",
-        id: "opencode-login",
-      }
+      const cfg = await Config.global().catch(() => ({}) as Awaited<ReturnType<typeof Config.global>>)
+      const hasCustomProviders = Object.keys(cfg.provider ?? {}).length > 0
 
-      // If client supports terminal-auth capability, use that instead.
-      if (params.clientCapabilities?._meta?.["terminal-auth"] === true) {
-        authMethod._meta = {
-          "terminal-auth": {
-            command: "opencode",
-            args: ["auth", "login"],
-            label: "OpenCode Login",
-          },
-        }
-      }
+      const authMethods: AuthMethod[] = hasCustomProviders
+        ? []
+        : (() => {
+            const method: AuthMethod = {
+              description: "Run `opencode auth login` in the terminal",
+              name: "Login with opencode",
+              id: "opencode-login",
+            }
+            if (params.clientCapabilities?._meta?.["terminal-auth"] === true) {
+              method._meta = {
+                "terminal-auth": {
+                  command: "opencode",
+                  args: ["auth", "login"],
+                  label: "OpenCode Login",
+                },
+              }
+            }
+            return [method]
+          })()
 
       return {
         protocolVersion: 1,
@@ -555,7 +561,7 @@ export namespace ACP {
             resume: {},
           },
         },
-        authMethods: [authMethod],
+        authMethods,
         agentInfo: {
           name: "OpenCode",
           version: Installation.VERSION,
@@ -563,9 +569,7 @@ export namespace ACP {
       }
     }
 
-    async authenticate(_params: AuthenticateRequest) {
-      throw new Error("Authentication not implemented")
-    }
+    async authenticate(_params: AuthenticateRequest) {}
 
     async newSession(params: NewSessionRequest) {
       const directory = params.cwd

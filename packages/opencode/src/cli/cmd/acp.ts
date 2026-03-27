@@ -6,6 +6,7 @@ import { ACP } from "@/acp/agent"
 import { Server } from "@/server/server"
 import { createOpencodeClient } from "@opencode-ai/sdk/v2"
 import { withNetworkOptions, resolveNetworkOptions } from "../network"
+import { Flag } from "@/flag/flag"
 
 const log = Log.create({ service: "acp-command" })
 
@@ -25,8 +26,15 @@ export const AcpCommand = cmd({
       const opts = await resolveNetworkOptions(args)
       const server = Server.listen(opts)
 
+      const password = Flag.OPENCODE_SERVER_PASSWORD
+      const username = Flag.OPENCODE_SERVER_USERNAME ?? "opencode"
       const sdk = createOpencodeClient({
         baseUrl: `http://${server.hostname}:${server.port}`,
+        ...(password && {
+          headers: {
+            Authorization: `Basic ${btoa(`${username}:${password}`)}`,
+          },
+        }),
       })
 
       const input = new WritableStream<Uint8Array>({
